@@ -1,8 +1,8 @@
-# Android 17 Desktop / ALOS (GooglebookOS) — Win 键无法呼出应用抽屉深度分析与开机自愈修复
+# Android 17 Desktop / GooglebookOS — Win 键无法呼出应用抽屉深度分析与开机自愈修复
 
 [English](README.md) | [中文详细说明](README_zh.md)
 
-> **一线逆向取证报告 + 开箱即用开机自愈方案**。针对 Android 17 Desktop / ALOS（GooglebookOS）中谷歌原生桌面 **`NexusLauncher`（`AllAppsActionManager`）的并发竞态 Bug**：开机后按物理 **Win / Meta / 搜索键** 毫无反应（抽屉打不开，开着也关不掉），但**用鼠标点击任务栏应用图标完全正常**。
+> **一线逆向取证报告 + 开箱即用开机自愈方案**。针对 **GooglebookOS**（原 ALOS / Android 17 Desktop）中谷歌原生桌面 **`NexusLauncher`（`AllAppsActionManager`）的并发竞态 Bug**：开机后按物理 **Win / Meta / 搜索键** 毫无反应（抽屉打不开，开着也关不掉），但**用鼠标点击任务栏应用图标完全正常**。
 
 ---
 
@@ -34,14 +34,14 @@
 
 | 项目 | 详情 |
 |---|---|
-| 系统 / 版本 | ALOS / GooglebookOS — Android 17 Desktop（API 37，Build `CL3B.260622.301.R2`） |
+| 系统 / 版本 | GooglebookOS（原 ALOS）— Android 17 Desktop（API 37，Build `CL3B.260622.301.R2`） |
 | 用户模式 | HSUM（无头系统用户模式，前台桌面为 `User 10`） |
 | 涉事组件 | `com.google.android.apps.nexuslauncher`（`/system_ext/priv-app/NexusLauncherRelease/NexusLauncherRelease.apk`） |
-| 验证硬件 | Google Kled（Acer Chromebook Spin 713 / x86_64）移植 ALOS + SukiSU Nova |
+| 验证硬件 | Google Kled（Acer Chromebook Spin 713 / x86_64）移植 GooglebookOS + SukiSU Nova |
 
 ### 到底是谁的锅？谷歌官方还是移植系统？
-- **核心代码 Bug（约 95% 责任）：100% 是谷歌官方 `NexusLauncher` 源码缺陷。** `AllAppsActionManager.java` 缺少 `isDestroyed` 销毁守卫，且把同步反注册与异步 `bgExecutor` 注册混在一起。任何 Android 17 Desktop / ALOS / Pixel Tablet 机器，只要在开机或 SystemUI 初始化阶段触发过一次 `TouchInteractionService` 解绑重连，就会中招，与硬件、驱动、内核无关。
-- **触发诱因（约 5% 间接影响）：HSUM 多用户与移植系统开机时序。** 移植版 ALOS 在开机引导与 `User 0 -> User 10` 解锁切换时的时序波动，比原厂固定硬件更容易在开机头几秒触发一次 `TouchInteractionService` 早期重连，等于精准踩响了谷歌早就埋在代码里的这颗竞态地雷。
+- **核心代码 Bug（约 95% 责任）：100% 是谷歌官方 `NexusLauncher` 源码缺陷。** `AllAppsActionManager.java` 缺少 `isDestroyed` 销毁守卫，且把同步反注册与异步 `bgExecutor` 注册混在一起。任何 Android 17 Desktop / GooglebookOS / Pixel Tablet 机器，只要在开机或 SystemUI 初始化阶段触发过一次 `TouchInteractionService` 解绑重连，就会中招，与硬件、驱动、内核无关。
+- **触发诱因（约 5% 间接影响）：HSUM 多用户与移植系统开机时序。** 移植版 GooglebookOS 在开机引导与 `User 0 -> User 10` 解锁切换时的时序波动，比原厂固定硬件更容易在开机头几秒触发一次 `TouchInteractionService` 早期重连，等于精准踩响了谷歌早就埋在代码里的这颗竞态地雷。
 
 ---
 
@@ -238,19 +238,19 @@ chmod 0755 /data/adb/service.d/99-fix-winkey-allapps.sh
 - **双模防卡开机**：
   - 开机早期如果还没解锁桌面，主脚本不到 1 秒内派生一个彻底脱离会话的**一次性后台等待器**（`setsid ... --worker`，带单例 PID 锁）并立刻 `exit 0`（绝不触发超时/卡开机）；等用户完全解锁（`mDeviceUnlocked=true`、`isUserUnlocked=true`、`isActionRegistered=true`、`Taskbar at display 0:`）后再静候 4 秒让早期重连结束，温和重拉一次桌面并校验 `mKeyGestureHandlerRecords`，写完标记就**自动退出**（零常驻、零耗电）。
   - 如果桌面已经解锁，则前台 2~6 秒内同步完成修复与校验。
-- **严格幂等不闪屏**：修复成功后会在内存 `/dev/.alos-winkey-allapps.done` 记录干净的 PID；重复执行脚本时若该 PID 仍存活且手势绑定健康，直接跳过重启、零闪屏（如需强制重修可带 `FORCE=1` 运行）。
+- **严格幂等不闪屏**：修复成功后会在内存 `/dev/.gbos-winkey-allapps.done` 记录干净的 PID；重复执行脚本时若该 PID 仍存活且手势绑定健康，直接跳过重启、零闪屏（如需强制重修可带 `FORCE=1` 运行）。
 - **精准识别多用户**：自动探测当前前台桌面用户（同时兼容 HSUM User 10+ 与传统 User 0），`kill` 前二次校验 `/proc/<pid>/cmdline`，绝不误伤其他进程。
 
 ---
 
 ### 方案 C — 打包成标准 Root 模块 ZIP 一键刷入
 
-可直接前往 [Releases](https://github.com/TangYani2024/Android17-ALOS-WinKey-AllApps-Fix/releases) 下载已打包好的 `alos-winkey-allapps-fix-v1.0.0.zip` 刷入，也可以在本地一键打包（支持 Magisk / KernelSU / SukiSU / APatch 管理器）：
+可直接前往 [Releases](https://github.com/TangYani2024/Android17-GooglebookOS-WinKey-AllApps-Fix/releases) 下载已打包好的 `googlebookos-winkey-allapps-fix-v1.0.0.zip` 刷入，也可以在本地一键打包（支持 Magisk / KernelSU / SukiSU / APatch 管理器）：
 
 ```bash
 chmod +x build-module.sh
 ./build-module.sh
-# 生成模块刷机包：alos-winkey-allapps-fix-v1.0.0.zip
+# 生成模块刷机包：googlebookos-winkey-allapps-fix-v1.0.0.zip
 ```
 
 ---

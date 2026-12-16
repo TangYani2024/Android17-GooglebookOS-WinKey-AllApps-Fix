@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# 修复 ALOS (Android 17) 开机早期 NexusLauncher 竞态导致 Win 键无法拉起应用抽屉的官方 Bug：
+# 修复 GooglebookOS（原 ALOS / Android 17）开机早期 NexusLauncher 竞态导致 Win 键无法拉起应用抽屉的官方 Bug：
 # 根因：AllAppsActionManager.onDestroy() 缺少 isDestroyed 守卫且注册在 bgExecutor 异步执行，
 # 开机早期 TouchInteractionService 重连时，旧僵尸 TaskbarManagerImpl 会反盖 Win 键和 14 号动作。
 # 策略：待当前桌面用户完全解锁稳定后，温和重启一次该用户的 NexusLauncher 并校验手势绑定；

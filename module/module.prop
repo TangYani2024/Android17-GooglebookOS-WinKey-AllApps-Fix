@@ -1,6 +1,6 @@
-id=alos-winkey-allapps-fix
-name=Android 17 / ALOS Win-Key All-Apps Fix
+id=googlebookos-winkey-allapps-fix
+name=Android 17 / GooglebookOS Win-Key All-Apps Fix
 version=v1.0.0
 versionCode=100
 author=TangYani2024
-description=Auto-heals the upstream Android 17 / ALOS NexusLauncher AllAppsActionManager race condition that breaks the physical Win/Meta key All-Apps drawer while taskbar clicks still work.
+description=Auto-heals the upstream Android 17 / GooglebookOS NexusLauncher AllAppsActionManager race condition that breaks the physical Win/Meta key All-Apps drawer while taskbar clicks still work.

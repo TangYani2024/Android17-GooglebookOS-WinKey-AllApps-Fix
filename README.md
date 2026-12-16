@@ -1,8 +1,8 @@
-# Android 17 Desktop / ALOS (GooglebookOS) — Win / Meta Key All-Apps Drawer Fix
+# Android 17 Desktop / GooglebookOS — Win / Meta Key All-Apps Drawer Fix
 
 [English](README.md) | [中文详细说明](README_zh.md)
 
-> **Root-cause reverse-engineering report and ready-to-use auto-heal fix** for an upstream **Google `NexusLauncher` (`AllAppsActionManager`) race condition** in Android 17 Desktop / ALOS (GooglebookOS), where pressing the physical **Win / Meta / Search** key silently fails to open (or close) the All-Apps drawer, while clicking the taskbar All-Apps button works normally.
+> **Root-cause reverse-engineering report and ready-to-use auto-heal fix** for an upstream **Google `NexusLauncher` (`AllAppsActionManager`) race condition** in **GooglebookOS** (formerly ALOS / Android 17 Desktop), where pressing the physical **Win / Meta / Search** key silently fails to open (or close) the All-Apps drawer, while clicking the taskbar All-Apps button works normally.
 
 ---
 
@@ -34,14 +34,14 @@ Every Win key press is therefore faithfully delivered into `NexusLauncher`'s `TA
 
 | Item | Value |
 |---|---|
-| OS / Build | ALOS / GooglebookOS — Android 17 Desktop (API 37, Build `CL3B.260622.301.R2`) |
+| OS / Build | GooglebookOS (formerly ALOS) — Android 17 Desktop (API 37, Build `CL3B.260622.301.R2`) |
 | Multi-user Mode | HSUM (Headless System User Mode, foreground desktop user = `User 10`) |
 | Affected Package | `com.google.android.apps.nexuslauncher` (`/system_ext/priv-app/NexusLauncherRelease/NexusLauncherRelease.apk`) |
-| Test Hardware | Google Kled (Acer Chromebook Spin 713 / x86_64) running ported ALOS + SukiSU Nova |
+| Test Hardware | Google Kled (Acer Chromebook Spin 713 / x86_64) running ported GooglebookOS + SukiSU Nova |
 
 ### Is this a Google bug or a porting bug?
-- **Core Bug (~95%): Upstream Google `NexusLauncher` bug.** `AllAppsActionManager.java` lacks an `isDestroyed` guard and mixes synchronous `onDestroy()` unregistration with asynchronous `bgExecutor` registration. Any Android 17 Desktop / Pixel Tablet / ALOS device whose `TouchInteractionService` reconnects once during boot or SystemUI startup can hit this exact race.
-- **Trigger Factor (~5%): HSUM / Ported ALOS boot timing.** Ported builds and HSUM (`User 0` -> `User 10` unlock handoff) change startup timing enough that `TouchInteractionService` frequently performs an early tear-down/rebind right after boot, reliably tripping Google's latent race condition.
+- **Core Bug (~95%): Upstream Google `NexusLauncher` bug.** `AllAppsActionManager.java` lacks an `isDestroyed` guard and mixes synchronous `onDestroy()` unregistration with asynchronous `bgExecutor` registration. Any Android 17 Desktop / GooglebookOS / Pixel Tablet device whose `TouchInteractionService` reconnects once during boot or SystemUI startup can hit this exact race.
+- **Trigger Factor (~5%): HSUM / Ported GooglebookOS boot timing.** Ported builds and HSUM (`User 0` -> `User 10` unlock handoff) change startup timing enough that `TouchInteractionService` frequently performs an early tear-down/rebind right after boot, reliably tripping Google's latent race condition.
 
 ---
 
@@ -236,7 +236,7 @@ chmod 0755 /data/adb/service.d/99-fix-winkey-allapps.sh
 
 **How the script works safely:**
 - **Dual-mode execution**:
-  - If the device is still locked during early boot, it spawns a **detached one-shot background waiter** (`setsid ... --worker`, singleton PID-locked) and exits immediately with `rc=0` (safe for timeout-guarded boot runners). The waiter checks every 2s until the active foreground user is fully unlocked (`mDeviceUnlocked=true`, `isUserUnlocked=true`, `isActionRegistered=true`, `Taskbar at display 0:`), waits 4s for early reconnects to settle, gently restarts `NexusLauncher` once, verifies `mKeyGestureHandlerRecords`, records the healed PID in `/dev/.alos-winkey-allapps.done`, and **exits** (zero resident daemon, zero battery drain).
+  - If the device is still locked during early boot, it spawns a **detached one-shot background waiter** (`setsid ... --worker`, singleton PID-locked) and exits immediately with `rc=0` (safe for timeout-guarded boot runners). The waiter checks every 2s until the active foreground user is fully unlocked (`mDeviceUnlocked=true`, `isUserUnlocked=true`, `isActionRegistered=true`, `Taskbar at display 0:`), waits 4s for early reconnects to settle, gently restarts `NexusLauncher` once, verifies `mKeyGestureHandlerRecords`, records the healed PID in `/dev/.gbos-winkey-allapps.done`, and **exits** (zero resident daemon, zero battery drain).
   - If the desktop is already unlocked, it heals synchronously in ~2–6 seconds.
 - **Idempotent**: Re-running the script when the healed PID is still alive and healthy skips restarting (zero taskbar blink). Use `FORCE=1 sh /data/adb/service.d/99-fix-winkey-allapps.sh` to force a manual re-heal.
 - **HSUM & User 0 safe**: Automatically detects the active foreground user (`am get-current-user`) and verifies `/proc/<pid>/cmdline` before sending `kill`, never touching `User 0`'s background launcher process on HSUM systems.
@@ -245,19 +245,19 @@ chmod 0755 /data/adb/service.d/99-fix-winkey-allapps.sh
 
 ### Option C — Flashable KernelSU / SukiSU / Magisk / APatch Module ZIP
 
-Download the pre-built `alos-winkey-allapps-fix-v1.0.0.zip` directly from [Releases](https://github.com/TangYani2024/Android17-ALOS-WinKey-AllApps-Fix/releases), or build it locally and flash it in your root manager:
+Download the pre-built `googlebookos-winkey-allapps-fix-v1.0.0.zip` directly from [Releases](https://github.com/TangYani2024/Android17-GooglebookOS-WinKey-AllApps-Fix/releases), or build it locally and flash it in your root manager:
 
 ```bash
 chmod +x build-module.sh
 ./build-module.sh
-# Outputs: alos-winkey-allapps-fix-v1.0.0.zip
+# Outputs: googlebookos-winkey-allapps-fix-v1.0.0.zip
 ```
 
 ---
 
 ### Option D — `kled-hotscripts` (`/boot` Hot-Reload Manager)
 
-If you use `kled-hotscripts` on Kled ALOS:
+If you use `kled-hotscripts` on Kled GooglebookOS:
 
 ```sh
 cp scripts/50-fix-winkey-allapps.kled-hotscript.sh /data/adb/kled-scripts/50-fix-winkey-allapps.sh

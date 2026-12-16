@@ -2,7 +2,7 @@
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
-OUT_ZIP="${ROOT_DIR}/alos-winkey-allapps-fix-v1.0.0.zip"
+OUT_ZIP="${ROOT_DIR}/googlebookos-winkey-allapps-fix-v1.0.0.zip"
 STAGE_DIR="$(mktemp -d)"
 trap 'rm -rf "$STAGE_DIR"' EXIT
 

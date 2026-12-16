@@ -1,5 +1,5 @@
 #!/system/bin/sh
-# Universal boot auto-heal script for the Android 17 Desktop / ALOS (GooglebookOS)
+# Universal boot auto-heal script for the Android 17 Desktop / GooglebookOS (formerly ALOS)
 # Win/Meta key All-Apps drawer bug in com.google.android.apps.nexuslauncher.
 #
 # Root Cause:
@@ -7,7 +7,7 @@
 #   and KEY_GESTURE_TYPE_ALL_APPS (21) asynchronously on bgExecutor, while onDestroy()
 #   runs synchronously on the main thread without an isDestroyed guard. When
 #   TouchInteractionService reconnects during early boot/unlock (common on HSUM /
-#   ported ALOS builds), the destroyed zombie AllAppsActionManager #1 can re-register
+#   ported GooglebookOS builds), the destroyed zombie AllAppsActionManager #1 can re-register
 #   its stale AllAppsIntentSender #1 pointing to a closed TaskbarManagerImpl (DisplayModel
 #   closed=true, SparseArray mSize=0), overwriting the live instance #2.
 #
@@ -30,9 +30,9 @@ case "$SELF" in
   /*) ;;
   *) SELF="$(pwd)/$SELF" ;;
 esac
-DONE_FILE="/dev/.alos-winkey-allapps.done"
-PID_FILE="/dev/.alos-winkey-allapps.pid"
-WORKER_LOG="/dev/.alos-winkey-allapps.worker.log"
+DONE_FILE="/dev/.gbos-winkey-allapps.done"
+PID_FILE="/dev/.gbos-winkey-allapps.pid"
+WORKER_LOG="/dev/.gbos-winkey-allapps.worker.log"
 PKG="com.google.android.apps.nexuslauncher"
 
 # Auto-detect busybox across KernelSU / SukiSU / Magisk / APatch
@@ -177,7 +177,7 @@ do_heal_once() {
 
 # --- One-shot detached background unlock waiter (exits immediately after healing) ---
 if [ "$1" = "--worker" ]; then
-  TMPF="/dev/.alos-winkey-tis-worker.$$.tmp"
+  TMPF="/dev/.gbos-winkey-tis-worker.$$.tmp"
   trap 'rm -f "$PID_FILE" "$TMPF"' EXIT
   echo "$$" > "$PID_FILE"
   log_msg "=== Detached one-shot unlock waiter started (worker PID=$$) ==="
@@ -204,7 +204,7 @@ if [ "$1" = "--worker" ]; then
 fi
 
 # --- Main entrypoint (fast return <25s, safe for timeout-protected boot runners) ---
-TMPF="/dev/.alos-winkey-tis-main.$$.tmp"
+TMPF="/dev/.gbos-winkey-tis-main.$$.tmp"
 trap 'rm -f "$TMPF"' EXIT
 
 USER_ID=$(get_target_user)
